@@ -116,7 +116,7 @@ dialog button{background:var(--bg);padding:0 16px}
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
   <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
-  <h3>Protokoll</h3><p>Version 2. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <h3>Protokoll</h3><p>Version 3. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
@@ -172,17 +172,31 @@ function raw(bytes,quiet){
   return q;
 }
 const send=(cmd,v)=>{if(mode==='live')raw([cmd,1,v])};
-async function ask(quiet){
-  if(mode!=='live'||blind)return;
-  await raw([type===null?0x40:0x86,4,GET.vol,GET.src,GET.pow,GET.mute],quiet);await pull();
+// Der nuXinema schickt Antworten nicht von selbst ans iPhone. Lesen liefert nur die jeweils letzte Antwort,
+// deshalb: Wert anfragen und so lange lesen, bis genau diese Antwort da ist.
+let busy=false,batch=null;
+async function fetchId(cmd,ids,want,quiet){
+  const c=ch;await raw([cmd,ids.length,...ids],quiet);
+  for(let i=0;i<7&&c===ch&&canRead;i++){
+    await new Promise(r=>setTimeout(r,i?90:120));
+    if(rx)return true;
+    pulling=true;
+    try{const v=await within(c.readValue(),2500);if(v&&take(v,'⇠ ').includes(want)){pulling=false;return true}}
+    catch(e){canRead=false;note('Direktes Lesen nicht möglich: '+e.message)}
+    pulling=false;
+  }
+  return false;
 }
-// iOS verweigert das Abo, wenn dem Merkmal der CCCD-Deskriptor fehlt: dann die Antwort direkt auslesen
-async function pull(){
-  const c=ch;if(!c||rx||!canRead)return;
-  await new Promise(r=>setTimeout(r,150));
-  pulling=true;
-  try{const v=await within(c.readValue(),2500);if(v)take(v,'⇠ ')}catch(e){canRead=false;note('Direktes Lesen nicht möglich: '+e.message)}
-  pulling=false;
+async function ask(quiet){
+  if(mode!=='live'||busy||(blind&&!canRead))return;
+  if(Date.now()<hold){setTimeout(()=>ask(quiet),1000);return}
+  busy=true;
+  try{
+    const all=[GET.vol,GET.src,GET.pow,GET.mute];
+    if(rx){await raw([batch===false?0x40:0x86,4,...all],quiet);return}
+    if(batch!==false){const ok=await fetchId(0x86,all,GET.vol,quiet);if(batch===null){batch=ok;note('Sammelabfrage: '+(ok?'ja':'nein, frage einzeln'))}if(ok)return}
+    for(const id of all){if(mode!=='live')break;await fetchId(0x40,[id],id,quiet)}
+  }finally{busy=false}
 }
 const within=(p,ms)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error('keine Antwort')),ms))]);
 const later=()=>setTimeout(ask,700);
@@ -209,15 +223,17 @@ let pulling=false;
 function take(v,mark){
   const d=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),h=hex(d);
   if(h!==lastIn)note(mark+h);lastIn=h;
+  const seen=[];
   for(const [c,p] of frames(d)){
+    if(p.length)seen.push(c);
     if(!p.length)continue;
-    if(c===GET.vol){if(Date.now()>hold)S.vol=Math.min(p[0],100)-100}
+    if(c===GET.vol){if(S.vol===null||blind)say('Verbunden');blind=false;if(Date.now()>hold)S.vol=Math.min(p[0],100)-100}
     else if(c===GET.src)S.src=p[0];
     else if(c===GET.pow)S.pow=p[0]===0;
     else if(c===GET.mute)S.mute=!!p[0];
-    else if(c===GET.type&&type===null){type=p.length>1?p[1]:0;note('Gerätetyp '+type);say(type===7?'Verbunden':'Verbunden, aber unerwarteter Gerätetyp '+type+'. Eingänge können falsch benannt sein.')}
+    else if(c===GET.type&&type===null){type=p.length>1?p[1]:0;note('Gerätetyp '+type);if(type!==7)say('Verbunden, aber unerwarteter Gerätetyp '+type+'. Eingänge können falsch benannt sein.')}
   }
-  draw();
+  draw();return seen;
 }
 async function open(){
   const g=await dev.gatt.connect(),s=await g.getPrimaryService(SVC),c=await s.getCharacteristic(CHR);
@@ -225,10 +241,9 @@ async function open(){
   const P=c.properties||{};note('Merkmal: '+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>P[k]).join(', '));
   try{await within(c.startNotifications(),4000);note('Rückmeldungen abonniert')}catch(e){note('Rückmeldungen nicht abonnierbar: '+e.message)}
   ch=c;rx=0;canRead=true;blind=false;type=null;S={vol:null,src:null,pow:null,mute:null};mode='live';say('Verbunden, lese Status …');draw();
-  await raw([0x4D,1,1]);await raw([0x40,1,GET.type]);await pull();if(type===null){await raw([0x86,1,GET.type]);await pull()}
-  await new Promise(r=>setTimeout(r,500));ask();
+  await raw([0x4D,1,1]);batch=null;await ask();if(ch===c)await fetchId(0x40,[GET.type],GET.type);
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)ask(true)},4000);
-  setTimeout(()=>{if(ch===c&&S.vol===null){blind=true;note('Betrieb ohne Rückmeldung');say('Verbunden, ohne Rückmeldung');draw()}},5000);
+  setTimeout(()=>{if(ch===c&&S.vol===null){blind=true;note('Betrieb ohne Rückmeldung');say('Verbunden, ohne Rückmeldung');draw()}},1500);
 }
 async function lost(){
   clearInterval(poll);ch=null;vNext=null;mode='off';note('Verbindung getrennt');draw();
