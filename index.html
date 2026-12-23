@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regie Fernbedienung</title>
+<meta name="claude:search" content="Eine Fernbedienung für den Heimkino-Vorverstärker nuXinema preAV auf einem Bildschirm: Lautstärkerad, Ein/Aus, Stummschaltung, neun Eingänge und drei Presets. Eingänge lassen sich umbenennen und ausblenden. Weinrote Kino-Optik mit korallenrotem Strahlenkranz. Ohne Bluetooth läuft sie als Demo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#2b0b18;--field:#421426;--line:#74354d;--ink:#fff0ea;--soft:#dfb3b8;--hot:#ff6b57;--on:#2b0b18}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Red Hat Display",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:14px;background:var(--field);cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{min-height:100%;max-width:960px;margin:auto;padding:12px 16px 20px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:12px;align-content:start}
+header{display:flex;align-items:center;gap:8px}
+header h1{font-size:22px;line-height:1.1;margin:0;font-weight:700}
+header div{flex:1}
+#status{margin:2px 0 0;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+header button{width:48px;height:48px;border-radius:50%;flex:none}
+#power[aria-pressed=true]{background:var(--hot);color:var(--on)}
+#link{display:block;width:100%;background:var(--ink);color:var(--on);font-weight:700;margin-top:12px}
+</style>
+<main>
+<div>
+<header>
+  <div><h1>Regie</h1><p id="status" role="status">Demo – es wird nichts gesendet</p></div>
+  <button id="gear" aria-label="Einstellungen"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+  <button id="power" aria-label="Ein/Aus" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.8a8 8 0 1 0 11 0"/></svg></button>
+</header>
+<button id="link" hidden>Mit nuXinema verbinden</button>
+</div>
+<style>
+#vol{text-align:center;transition:opacity .2s}
+#dial{position:relative;width:min(100%,43vh,370px);min-width:230px;aspect-ratio:1/.9;margin:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;border-radius:50%}
+#dial svg{width:100%;height:100%;display:block;overflow:visible}
+#dial line{stroke:var(--line);stroke-width:4;stroke-linecap:round}
+#dial line.a{stroke:var(--hot)}
+#dial line.l{stroke:var(--ink)}
+#num{position:absolute;inset:0;display:grid;place-content:center;pointer-events:none}
+#db{font-size:clamp(52px,17vw,78px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#now{font-size:16px;color:var(--soft)}
+#steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:4px}
+#steps button{min-height:52px}
+#mute[aria-pressed=true]{background:var(--ink);color:var(--on)}
+.off{opacity:.35}
+</style>
+<section id="vol" aria-label="Lautstärke">
+  <div id="dial" role="slider" tabindex="0" aria-label="Lautstärke" aria-valuemin="-100" aria-valuemax="0">
+    <svg viewBox="0 0 300 270" aria-hidden="true"></svg>
+    <div id="num"><span id="db">–</span><span id="now"></span></div>
+  </div>
+  <div id="steps">
+    <button id="down" aria-label="Leiser"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="mute" aria-pressed="false">Stumm</button>
+    <button id="up" aria-label="Lauter"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  </div>
+</section>
+<style>
+#pick h2{font-size:15px;font-weight:500;color:var(--soft);margin:4px 0 6px}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g+h2{margin-top:14px!important}
+.g button{min-height:50px;padding:6px 4px;font-weight:500;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+.g button[aria-pressed=true]{background:var(--hot);color:var(--on);font-weight:700}
+#pre button{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+#pre button.f{background:var(--ink);color:var(--on)}
+@media(min-width:700px){main{grid-template-columns:1fr 1fr;column-gap:36px}main>div{grid-column:1/-1}#pick{align-self:center}.g button{min-height:64px}#db{font-size:78px}}
+</style>
+<section id="pick">
+  <h2>Quelle</h2><div class="g" id="src"></div>
+  <h2>Presets</h2><div class="g" id="pre"></div>
+</section>
+</main>
+<style>
+dialog{width:min(100%,560px);max-width:none;max-height:92%;margin:auto auto 0;border:0;border-radius:24px 24px 0 0;background:var(--field);color:var(--ink);padding:20px 18px 28px;overflow-y:auto}
+dialog::backdrop{background:#14040bcc}
+dialog h2{font-size:22px;margin:0 0 4px}dialog h3{font-size:17px;margin:24px 0 8px}
+dialog p{margin:4px 0 10px;color:var(--soft);font-size:15px}
+dialog button{background:var(--bg);padding:0 16px}
+.r{display:grid;grid-template-columns:84px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:8px;font-size:15px}
+.r input[type=text]{height:44px;border:0;border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.r input[type=checkbox]{width:24px;height:24px;margin:auto;accent-color:var(--hot)}
+.r button{grid-column:2/-1}
+#limit{width:100%;height:44px;accent-color:var(--hot)}
+#log{background:var(--bg);border-radius:12px;padding:12px;margin:0 0 10px;font-size:13px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.b{display:flex;flex-wrap:wrap;gap:8px}
+.top{display:flex;justify-content:space-between;align-items:center}
+</style>
+<dialog id="sheet" aria-labelledby="st">
+  <div class="top"><h2 id="st">Einstellungen</h2><button id="close">Fertig</button></div>
+  <h3>Eingänge</h3><p>Eigener Name und ob der Eingang auf dem Hauptbildschirm steht.</p><div id="names"></div>
+  <h3>Presets</h3><p>„Speichern“ überschreibt das Preset im Gerät mit den aktuellen Einstellungen. Zum Bestätigen zweimal tippen.</p><div id="pnames"></div>
+  <h3><label for="limit">Lauter als <span id="lv"></span> geht hier nicht</label></h3>
+  <input type="range" id="limit" min="-60" max="0" step="1">
+  <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
+  <h3>Verbindung</h3>
+  <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button></div>
+  <h3>Protokoll</h3><p>Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
+</dialog>
+<script>
+{
+const $=i=>document.getElementById(i);
+const SVC='8e2ceaaa-0e27-11e7-93ae-92361f002671',CHR='8e2cece4-0e27-11e7-93ae-92361f002671',ADV='0000a600-0000-1000-8000-00805f9b34fb';
+// Eingangsnummern des Modells "deCodeX" (Typ 7) im Nubert-Protokoll
+const IN=['HDMI eARC','HDMI 1','HDMI 2','HDMI 3','AUX','Bluetooth','Coax','Optisch','Port'];
+const GET={vol:0x0A,src:0x0E,pow:0x1E,mute:0x4A,type:0x4C};
+const cfg={names:[...IN],show:IN.map(()=>true),pre:['Preset 1','Preset 2','Preset 3'],limit:-20};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('regie')||'{}'))}catch{}
+const save=()=>{try{localStorage.setItem('regie',JSON.stringify(cfg))}catch{}};
+const canBT=!!navigator.bluetooth;
+let S={vol:-42,src:1,pow:true,mute:false},mode='demo',dev=null,ch=null,type=null,hold=0,wanted=false,poll=0,lines=[];
+
+/* ---------- Anzeige ---------- */
+const N=50,svg=document.querySelector('#dial svg');
+svg.innerHTML=Array.from({length:N+1},(_,i)=>{const a=(135+270*i/N)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),r=i%5?122:114;return `<line x1="${150+r*c}" y1="${150+r*s}" x2="${150+140*c}" y2="${150+140*s}"/>`}).join('');
+const ticks=[...svg.children],dbText=v=>(v<0?'−':'')+Math.abs(v);
+const say=t=>$('status').textContent=t;
+function fill(box,items,cur,click){box.replaceChildren(...items.map(([i,t])=>{const b=document.createElement('button');b.textContent=t;b.dataset.i=i;if(cur!==undefined)b.setAttribute('aria-pressed',i===cur);b.onclick=()=>click(i,b);return b}))}
+function draw(){
+  const ok=S.vol!==null,live=mode!=='off',on=S.pow!==false;
+  $('db').textContent=ok?dbText(S.vol):'–';
+  $('now').textContent=!live?'Nicht verbunden':!on?'Standby':S.mute?'dB, stumm':'dB';
+  const d=$('dial');if(ok){d.setAttribute('aria-valuenow',S.vol);d.setAttribute('aria-valuetext',S.vol+' Dezibel')}
+  d.setAttribute('aria-disabled',!ok||!live||!on);
+  const lim=Math.round((cfg.limit+100)/2);
+  ticks.forEach((t,i)=>t.setAttribute('class',i===lim?'l':ok&&i*2<=S.vol+100?'a':''));
+  $('power').setAttribute('aria-pressed',on&&live);$('mute').setAttribute('aria-pressed',!!S.mute);
+  $('power').disabled=!live;
+  $('vol').classList.toggle('off',!on||!live);$('pick').classList.toggle('off',!on||!live);
+  $('up').disabled=!ok||!live||!on||S.vol>=cfg.limit;$('down').disabled=!ok||!live||!on||S.vol<=-100;$('mute').disabled=!live||!on;
+  document.querySelectorAll('#src button').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.i===S.src);b.disabled=!live||!on});
+  document.querySelectorAll('#pre button').forEach(b=>b.disabled=!live||!on);
+  $('link').hidden=!canBT||mode==='live';$('cut').disabled=mode!=='live';$('all').disabled=!canBT;
+}
+function lists(){
+  fill($('src'),IN.map((n,i)=>[i,cfg.names[i]||n]).filter(([i])=>cfg.show[i]),S.src,i=>{S.src=i;send(0x0F,i);later();draw()});
+  fill($('pre'),cfg.pre.map((n,i)=>[i,n||'Preset '+(i+1)]),undefined,(i,b)=>{send(0x49,i+1);b.classList.add('f');setTimeout(()=>b.classList.remove('f'),500);later()});
+  draw();
+}
+
+/* ---------- Bluetooth ---------- */
+const hex=a=>[...a].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+function note(t){lines.push(new Date().toLocaleTimeString('de-DE')+'  '+t);lines=lines.slice(-150);if($('sheet').open)$('log').textContent=lines.join('\n')}
+let q=Promise.resolve();
+function raw(bytes,quiet){
+  const c=ch;if(!c)return q;
+  const u=new Uint8Array(bytes);
+  q=q.then(async()=>{if(c!==ch)return;if(!quiet)note('→ '+hex(u));await(c.writeValueWithResponse?c.writeValueWithResponse(u):c.writeValue(u))}).catch(e=>note('Fehler beim Senden: '+e.message));
+  return q;
+}
+const send=(cmd,v)=>{if(mode==='live')raw([cmd,1,v])};
+const ask=quiet=>{if(mode==='live')raw([type===null?0x40:0x86,4,GET.vol,GET.src,GET.pow,GET.mute],quiet)};
+const later=()=>setTimeout(ask,700);
+// Lautstärke: beim Drehen immer nur den neuesten Wert senden
+let vNext=null,vBusy=false;
+async function pushVol(){if(vBusy)return;vBusy=true;while(vNext!==null){const v=vNext;vNext=null;await raw([0x0B,1,v+100]);await new Promise(r=>setTimeout(r,60))}vBusy=false}
+function setVol(v){
+  if(S.vol===null||mode==='off'||S.pow===false)return;
+  v=Math.round(v);
+  if(v>S.vol)v=Math.min(v,Math.max(cfg.limit,S.vol)); // Grenze blockt nur nach oben
+  v=Math.max(-100,Math.min(0,v));
+  if(v===S.vol)return;
+  S.vol=v;hold=Date.now()+900;draw();
+  if(mode==='live'){vNext=v;pushVol()}
+}
+function frames(d){
+  const out=[];let p=d[0]===0x86?2:0;
+  while(p+2<=d.length){const e=p+2+d[p+1];if(e>d.length)break;out.push([d[p],d.slice(p+2,e)]);p=e}
+  return out;
+}
+let lastIn='';
+function got(ev){
+  const v=ev.target.value,d=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),h=hex(d);
+  if(h!==lastIn)note('← '+h);lastIn=h;
+  for(const [c,p] of frames(d)){
+    if(!p.length)continue;
+    if(c===GET.vol){if(Date.now()>hold)S.vol=Math.min(p[0],100)-100}
+    else if(c===GET.src)S.src=p[0];
+    else if(c===GET.pow)S.pow=p[0]===0;
+    else if(c===GET.mute)S.mute=!!p[0];
+    else if(c===GET.type&&type===null){type=p.length>1?p[1]:0;note('Gerätetyp '+type);say(type===7?'Verbunden':'Verbunden, aber unerwarteter Gerätetyp '+type+'. Eingänge können falsch benannt sein.')}
+  }
+  draw();
+}
+async function open(){
+  const g=await dev.gatt.connect(),s=await g.getPrimaryService(SVC),c=await s.getCharacteristic(CHR);
+  c.addEventListener('characteristicvaluechanged',got);
+  try{await c.startNotifications()}catch(e){note('Rückmeldungen nicht abonnierbar: '+e.message)}
+  ch=c;type=null;S={vol:null,src:null,pow:null,mute:null};mode='live';say('Verbunden, lese Status …');draw();
+  await raw([0x40,1,GET.type]);await raw([0x86,1,GET.type]);
+  await new Promise(r=>setTimeout(r,500));ask();
+  clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)ask(true)},4000);
+  setTimeout(()=>{if(mode==='live'&&S.vol===null)say('Verbunden, aber das Gerät meldet keine Lautstärke. Protokoll bitte kopieren.')},4000);
+}
+async function lost(){
+  clearInterval(poll);ch=null;vNext=null;mode='off';note('Verbindung getrennt');draw();
+  if(!wanted){say('Getrennt');return}
+  for(let i=0;i<4&&wanted;i++){say('Verbindung weg, versuche es erneut …');await new Promise(r=>setTimeout(r,1500));try{await open();return}catch(e){note(e.message)}}
+  if(wanted)say('Nicht verbunden');
+}
+async function connect(any){
+  const o={optionalServices:[SVC]};
+  if(any)o.acceptAllDevices=true;else o.filters=[{services:[ADV]},{services:[SVC]},...['nubert','Nubert','nuXinema','NuXinema'].map(namePrefix=>({namePrefix}))];
+  let d;
+  try{d=await navigator.bluetooth.requestDevice(o)}catch(e){note(e.name+': '+e.message);say('Kein Gerät gewählt');return}
+  if(dev&&dev!==d){wanted=false;dev.removeEventListener('gattserverdisconnected',lost);if(dev.gatt.connected)dev.gatt.disconnect()}
+  if(dev!==d)d.addEventListener('gattserverdisconnected',lost);
+  dev=d;mode='off';note('Gewählt: '+(d.name||'ohne Namen'));say('Verbinde …');draw();
+  try{await open();wanted=true}
+  catch(e){note(e.name+': '+e.message);say('Verbindung fehlgeschlagen. Ist die X-Remote App geschlossen?');draw()}
+}
+
+/* ---------- Bedienung ---------- */
+$('link').onclick=()=>connect(false);
+$('all').onclick=()=>{$('sheet').close();connect(true)};
+$('cut').onclick=()=>{wanted=false;dev?.gatt.disconnect()};
+$('power').onclick=()=>{S.pow=S.pow===false;send(0x1F,S.pow?0:1);later();draw()};
+$('mute').onclick=()=>{S.mute=!S.mute;send(0x4B,S.mute?1:0);later();draw()};
+$('up').onclick=()=>setVol(S.vol+1);$('down').onclick=()=>setVol(S.vol-1);
+const D=$('dial');let last=null,acc=0;
+const ang=e=>{const r=D.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.width/2;return Math.hypot(x,y)<30?null:Math.atan2(y,x)*180/Math.PI};
+D.onpointerdown=e=>{if(S.vol===null)return;D.setPointerCapture(e.pointerId);last=ang(e);acc=S.vol};
+D.onpointermove=e=>{
+  if(!D.hasPointerCapture(e.pointerId))return;
+  const a=ang(e);if(a===null||last===null){last=a;return}
+  let w=a-last;if(w>180)w-=360;if(w<-180)w+=360;last=a;
+  if(Math.abs(w)>40)return;                  // Sprünge durch die Mitte ignorieren
+  acc+=w*100/270;setVol(acc);
+  if(Math.abs(acc-S.vol)>1)acc=S.vol;        // am Anschlag nicht weiterzählen
+};
+D.onpointerup=D.onpointercancel=()=>{last=null};
+D.onkeydown=e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5}[e.key];if(k){e.preventDefault();setVol(S.vol+k)}};
+
+function el(t,o){return Object.assign(document.createElement(t),o)}
+IN.forEach((n,i)=>{
+  const r=el('div',{className:'r'}),l=el('label',{textContent:n,htmlFor:'n'+i}),t=el('input',{type:'text',id:'n'+i,value:cfg.names[i],placeholder:n,maxLength:18}),c=el('input',{type:'checkbox',id:'c'+i,checked:cfg.show[i]});
+  c.setAttribute('aria-label',n+' anzeigen');
+  t.oninput=()=>{cfg.names[i]=t.value.trim();save();lists()};c.onchange=()=>{cfg.show[i]=c.checked;save();lists()};
+  r.append(l,t,c);$('names').append(r);
+});
+cfg.pre.forEach((n,i)=>{
+  const r=el('div',{className:'r'}),l=el('label',{textContent:'Preset '+(i+1),htmlFor:'p'+i}),t=el('input',{type:'text',id:'p'+i,value:n,maxLength:18}),b=el('button',{textContent:'Aktuelle Einstellungen speichern'});
+  t.style.gridColumn='2/-1';let arm=0;
+  t.oninput=()=>{cfg.pre[i]=t.value.trim();save();lists()};
+  b.onclick=()=>{
+    if(mode==='off'){b.textContent='Nicht verbunden';return}
+    if(!arm){b.textContent='Preset '+(i+1)+' wirklich überschreiben?';arm=setTimeout(()=>{arm=0;b.textContent='Aktuelle Einstellungen speichern'},4000);return}
+    clearTimeout(arm);arm=0;send(0x47,i+1);b.textContent=mode==='live'?'Gesendet':'Demo: nichts gesendet';setTimeout(()=>b.textContent='Aktuelle Einstellungen speichern',2000)};
+  r.append(l,t,b);$('pnames').append(r);
+});
+const lim=()=>$('lv').textContent=dbText(cfg.limit)+' dB';
+$('limit').value=cfg.limit;lim();$('limit').oninput=e=>{cfg.limit=+e.target.value;save();lim();draw()};
+$('gear').onclick=()=>{if(lines.length)$('log').textContent=lines.join('\n');$('sheet').showModal()};
+$('close').onclick=()=>$('sheet').close();
+$('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').close()};
+$('copy').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(lines.join('\n')||'leer')}catch{ok=false;getSelection().selectAllChildren($('log'))}$('copy').textContent=ok?'Kopiert':'Markiert, bitte von Hand kopieren';setTimeout(()=>$('copy').textContent='Protokoll kopieren',2500)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ask(true)});
+lists();
+}
+</script>
+</body>
+</html>
