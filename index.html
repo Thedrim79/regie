@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Regie Fernbedienung</title>
-<meta name="claude:search" content="Eine Fernbedienung für den Heimkino-Vorverstärker nuXinema preAV auf einem Bildschirm: Lautstärkerad, Ein/Aus, Stummschaltung, neun Eingänge und drei Presets. Eingänge lassen sich umbenennen und ausblenden. Weinrote Kino-Optik mit korallenrotem Strahlenkranz. Ohne Bluetooth läuft sie als Demo.">
+<meta name="claude:search" content="Eine Fernbedienung für den Heimkino-Vorverstärker nuXinema preAV auf einem Bildschirm: Lautstärkerad, Ein/Aus, Stummschaltung, neun Eingänge und drei Presets. Eingänge lassen sich umbenennen und ausblenden. Reines Schwarz-Weiß mit weißem Strahlenkranz. Ohne Bluetooth läuft sie als Demo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#2b0b18;--field:#421426;--line:#74354d;--ink:#fff0ea;--soft:#dfb3b8;--hot:#ff6b57;--on:#2b0b18}
+:root{color-scheme:dark;--bg:#000;--field:#1c1c1c;--line:#444;--ink:#fff;--soft:#b3b3b3;--hot:#fff;--on:#000}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Red Hat Display",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -46,7 +46,7 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 #dial svg{width:100%;height:100%;display:block;overflow:visible}
 #dial line{stroke:var(--line);stroke-width:4;stroke-linecap:round}
 #dial line.a{stroke:var(--hot)}
-#dial line.l{stroke:var(--ink)}
+#dial line.l{stroke:#999;stroke-width:8}
 #num{position:absolute;inset:0;display:grid;place-content:center;pointer-events:none}
 #db{font-size:clamp(52px,17vw,78px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 #now{font-size:16px;color:var(--soft)}
@@ -94,7 +94,7 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 </main>
 <style>
 dialog{width:min(100%,560px);max-width:none;max-height:92%;margin:auto auto 0;border:0;border-radius:24px 24px 0 0;background:var(--field);color:var(--ink);padding:20px 18px 28px;overflow-y:auto}
-dialog::backdrop{background:#14040bcc}
+dialog::backdrop{background:#000c}
 dialog h2{font-size:22px;margin:0 0 4px}dialog h3{font-size:17px;margin:24px 0 8px}
 dialog p{margin:4px 0 10px;color:var(--soft);font-size:15px}
 dialog button{background:var(--bg);padding:0 16px}
@@ -116,7 +116,7 @@ dialog button{background:var(--bg);padding:0 16px}
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
   <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
-  <h3>Protokoll</h3><p>Version 3. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <h3>Protokoll</h3><p>Version 4. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
