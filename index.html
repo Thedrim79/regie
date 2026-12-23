@@ -54,6 +54,11 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 #steps button{min-height:52px}
 #mute[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .off{opacity:.35}
+#sync{margin-top:14px;padding:16px;border-radius:18px;background:var(--ink);color:var(--on);text-align:left}
+#sync p{margin:0 0 10px;font-size:15px}#sync label{font-weight:700}
+#sv{width:100%;height:44px;accent-color:var(--bg)}
+#sync div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#sync button{color:var(--ink)}
 </style>
 <section id="vol" aria-label="Lautstärke">
   <div id="dial" role="slider" tabindex="0" aria-label="Lautstärke" aria-valuemin="-100" aria-valuemax="0">
@@ -64,6 +69,12 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
     <button id="down" aria-label="Leiser"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
     <button id="mute" aria-pressed="false">Stumm</button>
     <button id="up" aria-label="Lauter"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  </div>
+  <div id="sync" hidden>
+    <p>Das iPhone bekommt vom Gerät keine Rückmeldung. Schau aufs Display am nuXinema und stell hier dieselbe Lautstärke ein.</p>
+    <label for="sv">Am Gerät: <span id="svt"></span></label>
+    <input type="range" id="sv" min="-100" max="0" step="1" value="-50">
+    <div><button id="sok">Übernehmen</button><button id="slog">Protokoll kopieren</button></div>
   </div>
 </section>
 <style>
@@ -104,8 +115,8 @@ dialog button{background:var(--bg);padding:0 16px}
   <input type="range" id="limit" min="-60" max="0" step="1">
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
-  <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button></div>
-  <h3>Protokoll</h3><p>Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
+  <h3>Protokoll</h3><p>Version 2. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
@@ -119,7 +130,7 @@ const cfg={names:[...IN],show:IN.map(()=>true),pre:['Preset 1','Preset 2','Prese
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('regie')||'{}'))}catch{}
 const save=()=>{try{localStorage.setItem('regie',JSON.stringify(cfg))}catch{}};
 const canBT=!!navigator.bluetooth;
-let S={vol:-42,src:1,pow:true,mute:false},mode='demo',dev=null,ch=null,type=null,hold=0,wanted=false,poll=0,lines=[];
+let S={vol:-42,src:1,pow:true,mute:false},mode='demo',dev=null,ch=null,type=null,hold=0,wanted=false,poll=0,lines=[],rx=0,canRead=true,blind=false;
 
 /* ---------- Anzeige ---------- */
 const N=50,svg=document.querySelector('#dial svg');
@@ -130,7 +141,8 @@ function fill(box,items,cur,click){box.replaceChildren(...items.map(([i,t])=>{co
 function draw(){
   const ok=S.vol!==null,live=mode!=='off',on=S.pow!==false;
   $('db').textContent=ok?dbText(S.vol):'–';
-  $('now').textContent=!live?'Nicht verbunden':!on?'Standby':S.mute?'dB, stumm':'dB';
+  $('now').textContent=!live?'Nicht verbunden':!on?'Standby':S.mute?'dB, stumm':blind&&ok?'dB, ohne Rückmeldung':'dB';
+  $('sync').hidden=!(blind&&live&&!ok);$('res').hidden=!blind;
   const d=$('dial');if(ok){d.setAttribute('aria-valuenow',S.vol);d.setAttribute('aria-valuetext',S.vol+' Dezibel')}
   d.setAttribute('aria-disabled',!ok||!live||!on);
   const lim=Math.round((cfg.limit+100)/2);
@@ -145,7 +157,7 @@ function draw(){
 }
 function lists(){
   fill($('src'),IN.map((n,i)=>[i,cfg.names[i]||n]).filter(([i])=>cfg.show[i]),S.src,i=>{S.src=i;send(0x0F,i);later();draw()});
-  fill($('pre'),cfg.pre.map((n,i)=>[i,n||'Preset '+(i+1)]),undefined,(i,b)=>{send(0x49,i+1);b.classList.add('f');setTimeout(()=>b.classList.remove('f'),500);later()});
+  fill($('pre'),cfg.pre.map((n,i)=>[i,n||'Preset '+(i+1)]),undefined,(i,b)=>{send(0x49,i+1);if(blind)S.vol=null;b.classList.add('f');draw();setTimeout(()=>b.classList.remove('f'),500);later()});
   draw();
 }
 
@@ -160,7 +172,19 @@ function raw(bytes,quiet){
   return q;
 }
 const send=(cmd,v)=>{if(mode==='live')raw([cmd,1,v])};
-const ask=quiet=>{if(mode==='live')raw([type===null?0x40:0x86,4,GET.vol,GET.src,GET.pow,GET.mute],quiet)};
+async function ask(quiet){
+  if(mode!=='live'||blind)return;
+  await raw([type===null?0x40:0x86,4,GET.vol,GET.src,GET.pow,GET.mute],quiet);await pull();
+}
+// iOS verweigert das Abo, wenn dem Merkmal der CCCD-Deskriptor fehlt: dann die Antwort direkt auslesen
+async function pull(){
+  const c=ch;if(!c||rx||!canRead)return;
+  await new Promise(r=>setTimeout(r,150));
+  pulling=true;
+  try{const v=await within(c.readValue(),2500);if(v)take(v,'⇠ ')}catch(e){canRead=false;note('Direktes Lesen nicht möglich: '+e.message)}
+  pulling=false;
+}
+const within=(p,ms)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error('keine Antwort')),ms))]);
 const later=()=>setTimeout(ask,700);
 // Lautstärke: beim Drehen immer nur den neuesten Wert senden
 let vNext=null,vBusy=false;
@@ -180,9 +204,11 @@ function frames(d){
   return out;
 }
 let lastIn='';
-function got(ev){
-  const v=ev.target.value,d=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),h=hex(d);
-  if(h!==lastIn)note('← '+h);lastIn=h;
+function got(ev){const v=ev.target?.value;if(!v)return;if(!pulling)rx++;take(v,'← ')}
+let pulling=false;
+function take(v,mark){
+  const d=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),h=hex(d);
+  if(h!==lastIn)note(mark+h);lastIn=h;
   for(const [c,p] of frames(d)){
     if(!p.length)continue;
     if(c===GET.vol){if(Date.now()>hold)S.vol=Math.min(p[0],100)-100}
@@ -196,12 +222,13 @@ function got(ev){
 async function open(){
   const g=await dev.gatt.connect(),s=await g.getPrimaryService(SVC),c=await s.getCharacteristic(CHR);
   c.addEventListener('characteristicvaluechanged',got);
-  try{await c.startNotifications()}catch(e){note('Rückmeldungen nicht abonnierbar: '+e.message)}
-  ch=c;type=null;S={vol:null,src:null,pow:null,mute:null};mode='live';say('Verbunden, lese Status …');draw();
-  await raw([0x40,1,GET.type]);await raw([0x86,1,GET.type]);
+  const P=c.properties||{};note('Merkmal: '+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>P[k]).join(', '));
+  try{await within(c.startNotifications(),4000);note('Rückmeldungen abonniert')}catch(e){note('Rückmeldungen nicht abonnierbar: '+e.message)}
+  ch=c;rx=0;canRead=true;blind=false;type=null;S={vol:null,src:null,pow:null,mute:null};mode='live';say('Verbunden, lese Status …');draw();
+  await raw([0x4D,1,1]);await raw([0x40,1,GET.type]);await pull();if(type===null){await raw([0x86,1,GET.type]);await pull()}
   await new Promise(r=>setTimeout(r,500));ask();
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)ask(true)},4000);
-  setTimeout(()=>{if(mode==='live'&&S.vol===null)say('Verbunden, aber das Gerät meldet keine Lautstärke. Protokoll bitte kopieren.')},4000);
+  setTimeout(()=>{if(ch===c&&S.vol===null){blind=true;note('Betrieb ohne Rückmeldung');say('Verbunden, ohne Rückmeldung');draw()}},5000);
 }
 async function lost(){
   clearInterval(poll);ch=null;vNext=null;mode='off';note('Verbindung getrennt');draw();
@@ -264,6 +291,10 @@ $('limit').value=cfg.limit;lim();$('limit').oninput=e=>{cfg.limit=+e.target.valu
 $('gear').onclick=()=>{if(lines.length)$('log').textContent=lines.join('\n');$('sheet').showModal()};
 $('close').onclick=()=>$('sheet').close();
 $('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').close()};
+const svt=()=>$('svt').textContent=dbText(+$('sv').value)+' dB';svt();$('sv').oninput=svt;
+$('sok').onclick=()=>{S.vol=+$('sv').value;if(S.pow===null)S.pow=true;note('Abgleich '+S.vol+' dB');draw()};
+$('res').onclick=()=>{if(S.vol!==null)$('sv').value=S.vol;svt();S.vol=null;$('sheet').close();draw()};
+$('slog').onclick=async()=>{let t='Kopiert';try{await navigator.clipboard.writeText(lines.join('\n'))}catch{t='Ging nicht, siehe Einstellungen'}$('slog').textContent=t;setTimeout(()=>$('slog').textContent='Protokoll kopieren',2500)};
 $('copy').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(lines.join('\n')||'leer')}catch{ok=false;getSelection().selectAllChildren($('log'))}$('copy').textContent=ok?'Kopiert':'Markiert, bitte von Hand kopieren';setTimeout(()=>$('copy').textContent='Protokoll kopieren',2500)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ask(true)});
 lists();
