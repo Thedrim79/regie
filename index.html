@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Regie Fernbedienung</title>
-<meta name="claude:search" content="Eine Fernbedienung für den Heimkino-Vorverstärker nuXinema preAV auf einem Bildschirm: Lautstärkerad, Ein/Aus, Stummschaltung, neun Eingänge und drei Presets. Eingänge lassen sich umbenennen und ausblenden. Reines Schwarz-Weiß mit weißem Strahlenkranz. Ohne Bluetooth läuft sie als Demo.">
+<meta name="claude:search" content="Eine Fernbedienung für den Heimkino-Vorverstärker nuXinema preAV auf einem Bildschirm: Lautstärkerad, Ein/Aus, Stummschaltung, Quellen, Klangmodi, Szenen und Presets, dazu Bass, Höhen und Lippensynchronität. Eingänge lassen sich umbenennen und ausblenden. Reines Schwarz-Weiß mit weißem Strahlenkranz. Ohne Bluetooth läuft sie als Demo.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#000;--field:#1c1c1c;--line:#444;--ink:#fff;--soft:#b3b3b3;--hot:#fff;--on:#000}
@@ -22,7 +22,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 </head>
 <body>
 <style>
-main{min-height:100%;max-width:960px;margin:auto;padding:12px 16px 20px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:12px;align-content:start}
+main{min-height:100%;max-width:960px;margin:auto;padding:10px 16px 10px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;gap:12px;align-content:start}
 header{display:flex;align-items:center;gap:8px}
 header h1{font-size:22px;line-height:1.1;margin:0;font-weight:700}
 header div{flex:1}
@@ -42,16 +42,17 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 </div>
 <style>
 #vol{text-align:center;transition:opacity .2s}
-#dial{position:relative;width:min(100%,38vh,340px);min-width:220px;aspect-ratio:1/.9;margin:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;border-radius:50%}
+#ring{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;position:relative;padding-bottom:12px}
+#dial{position:relative;width:min(33vh,300px,62vw);min-width:200px;aspect-ratio:1/.9;margin:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;border-radius:50%}
 #dial svg{width:100%;height:100%;display:block;overflow:visible}
 #dial line{stroke:var(--line);stroke-width:4;stroke-linecap:round}
 #dial line.a{stroke:var(--hot)}
 #dial line.l{stroke:#999;stroke-width:8}
 #num{position:absolute;inset:0;display:grid;place-content:center;pointer-events:none}
-#db{font-size:clamp(52px,17vw,78px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#db{font-size:clamp(50px,15vw,70px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 #now{font-size:16px;color:var(--soft)}
-#steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:4px}
-#steps button{min-height:64px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#steps #up svg,#steps #down svg{width:30px;height:30px}
+#ring>button{height:130px;border-radius:26px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#ring>button svg{width:30px;height:30px}
+#ring #mute{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:44px;border-radius:22px;padding:0 18px}
 #mute[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .off{opacity:.35}
 #sync{margin-top:14px;padding:16px;border-radius:18px;background:var(--ink);color:var(--on);text-align:left}
@@ -61,14 +62,14 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 #sync button{color:var(--ink)}
 </style>
 <section id="vol" aria-label="Lautstärke">
-  <div id="dial" role="slider" tabindex="0" aria-label="Lautstärke" aria-valuemin="-100" aria-valuemax="0">
-    <svg viewBox="0 0 300 270" aria-hidden="true"></svg>
-    <div id="num"><span id="db">–</span><span id="now"></span></div>
-  </div>
-  <div id="steps">
+  <div id="ring">
     <button id="down" aria-label="Leiser"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-    <button id="mute" aria-pressed="false">Stumm</button>
+    <div id="dial" role="slider" tabindex="0" aria-label="Lautstärke" aria-valuemin="-100" aria-valuemax="0">
+      <svg viewBox="0 0 300 270" aria-hidden="true"></svg>
+      <div id="num"><span id="db">–</span><span id="now"></span></div>
+    </div>
     <button id="up" aria-label="Lauter"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+    <button id="mute" aria-pressed="false">Stumm</button>
   </div>
   <div id="sync" hidden>
     <p>Das iPhone bekommt vom Gerät keine Rückmeldung. Schau aufs Display am nuXinema und stell hier dieselbe Lautstärke ein.</p>
@@ -80,16 +81,23 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 <style>
 #pick h2{font-size:15px;font-weight:500;color:var(--soft);margin:4px 0 6px}
 .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.g.two{grid-template-columns:repeat(2,minmax(0,1fr))}.g.two button{min-height:64px;font-size:18px}
-.g+h2{margin-top:14px!important}
-.g button{min-height:50px;padding:6px 4px;font-weight:500;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+.g.two{grid-template-columns:repeat(2,minmax(0,1fr))}.g.two button{min-height:52px;font-size:17px}
+.g+h2,.g+.hd,.seg+h2{margin-top:12px!important}
+.hd{display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px}.hd h2{margin:0!important}
+.hd button{background:none;font-size:15px;font-weight:700;padding:0 0 0 20px;margin:-11px 0;text-decoration:underline;text-underline-offset:4px}
+.seg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--field);border-radius:14px;padding:3px}
+.seg button{background:none;border-radius:11px;font-size:14px;font-weight:500;padding:0;letter-spacing:-.01em}
+.seg button[aria-pressed=true]{background:var(--hot);color:var(--on);font-weight:700}
+.g button{min-height:46px;padding:6px 4px;font-weight:500;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
 .g button[aria-pressed=true]{background:var(--hot);color:var(--on);font-weight:700}
 #pre button{background:none;box-shadow:inset 0 0 0 2px var(--line)}
-#pre button.f{background:var(--ink);color:var(--on)}
-@media(min-width:700px){main{grid-template-columns:1fr 1fr;column-gap:36px}main>div{grid-column:1/-1}#pick{align-self:center}.g button{min-height:64px}#db{font-size:78px}}
+#pre button.f,#sce button.f{background:var(--ink);color:var(--on)}
+@media(min-width:700px){#dial{width:200px}#ring{max-width:380px;margin:auto}main{grid-template-columns:1fr 1fr;column-gap:36px}main>div{grid-column:1/-1}#pick{align-self:center}.g button{min-height:64px}#db{font-size:58px}}
 </style>
 <section id="pick">
   <h2>Quelle</h2><div class="g" id="src"></div>
+  <div class="hd"><h2>Klangmodus</h2><button id="tone">Klang anpassen</button></div><div class="seg" id="mod"></div>
+  <h2>Szenen</h2><div class="g" id="sce"></div>
   <h2>Presets</h2><div class="g" id="pre"></div>
 </section>
 </main>
@@ -108,16 +116,31 @@ dialog button{background:var(--bg);padding:0 16px}
 .b{display:flex;flex-wrap:wrap;gap:8px}
 .top{display:flex;justify-content:space-between;align-items:center}
 </style>
+<dialog id="ts" aria-labelledby="tt">
+  <div class="top"><h2 id="tt">Klang</h2><button id="tclose">Fertig</button></div>
+  <p id="tinfo">Änderungen wirken sofort am Gerät.</p>
+  <div id="tones"></div>
+  <div class="b"><button id="loud" aria-pressed="false">Loudness</button><button id="flat">Bass und Höhen neutral</button></div>
+</dialog>
+<style>
+.t{margin:18px 0}.t label{display:flex;justify-content:space-between;font-weight:700}.t label span{font-variant-numeric:tabular-nums}
+.t input{width:100%;height:44px;accent-color:var(--hot)}
+#loud[aria-pressed=true]{background:var(--hot);color:var(--on)}
+.s{background:var(--bg);border-radius:16px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:center;font-size:15px}
+.s input,.s select{height:44px;border:0;border-radius:12px;background:var(--field);color:var(--ink);padding:0 12px;font:inherit;font-size:16px;width:100%}
+.s button{grid-column:1/-1;background:var(--field)}
+</style>
 <dialog id="sheet" aria-labelledby="st">
   <div class="top"><h2 id="st">Einstellungen</h2><button id="close">Fertig</button></div>
   <h3>Eingänge</h3><p>Eigener Name und ob der Eingang auf dem Hauptbildschirm steht.</p><div id="names"></div>
+  <h3>Szenen</h3><p>Eine Szene stellt Quelle, Klangmodus und Lautstärke auf einmal ein, nie lauter als deine Grenze.</p><div id="snames"></div>
   <h3>Presets</h3><p>„Speichern“ überschreibt das Preset im Gerät mit den aktuellen Einstellungen. Zum Bestätigen zweimal tippen.</p><div id="pnames"></div>
   <h3><label for="limit">Lauter als <span id="lv"></span> geht hier nicht</label></h3>
   <input type="range" id="limit" min="-60" max="0" step="1">
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
   <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
-  <h3>Protokoll</h3><p>Version 7. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <h3>Protokoll</h3><p>Version 8. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
@@ -126,9 +149,10 @@ const $=i=>document.getElementById(i);
 const SVC='8e2ceaaa-0e27-11e7-93ae-92361f002671',CHR='8e2cece4-0e27-11e7-93ae-92361f002671',ADV='0000a600-0000-1000-8000-00805f9b34fb';
 // Eingangsnummern des Modells "deCodeX" (Typ 7) im Nubert-Protokoll
 const IN=['HDMI eARC','HDMI 1','HDMI 2','HDMI 3','AUX','Bluetooth','Coax','Optisch','Port'];
-const GET={vol:0x0A,src:0x0E,pow:0x1E,mute:0x4A,type:0x4C};
+const GET={mode:0x93,bass:0x20,high:0x22,loud:0x2A,lip:0x95,vol:0x0A,src:0x0E,pow:0x1E,mute:0x4A,type:0x4C};
 const MY={1:'Apple TV',7:'WiiM Pro'}; // genutzte Eingänge
-const cfg={names:IN.map((n,i)=>MY[i]||n),show:IN.map((_,i)=>i in MY),pre:['Preset 1','Preset 2','Preset 3'],limit:-20};
+const MODES=[[0,'Stereo'],[1,'Film'],[2,'Musik'],[3,'Stimme'],[4,'Nacht'],[5,'Auto']];
+const cfg={scenes:[{n:'Filmabend',src:1,mode:1,vol:null},{n:'Musik',src:7,mode:2,vol:null},{n:'Nacht',src:1,mode:4,vol:null}],names:IN.map((n,i)=>MY[i]||n),show:IN.map((_,i)=>i in MY),pre:['Preset 1','Preset 2','Preset 3'],limit:-20};
 try{
   const o=JSON.parse(localStorage.getItem('regie')||'{}');
   if(o.v!==6){ // ältere Speicherung: nur wirklich selbst vergebene Namen behalten
@@ -139,7 +163,7 @@ try{
 }catch{}
 const save=()=>{try{localStorage.setItem('regie',JSON.stringify(cfg))}catch{}};
 const canBT=!!navigator.bluetooth;
-let S={vol:-42,src:1,pow:true,mute:false},mode='demo',dev=null,ch=null,type=null,hold=0,wanted=false,poll=0,lines=[],rx=0,canRead=true,blind=false;
+let S={vol:-42,src:1,pow:true,mute:false,mode:1,bass:20,high:20,loud:0,lip:0},mode='demo',dev=null,ch=null,type=null,hold=0,wanted=false,poll=0,lines=[],rx=0,canRead=true,blind=false;
 
 /* ---------- Anzeige ---------- */
 const N=50,svg=document.querySelector('#dial svg');
@@ -162,12 +186,16 @@ function draw(){
   $('vol').classList.toggle('off',!on||!live);$('pick').classList.toggle('off',!on||!live);
   $('up').disabled=!ok||!live||!on||S.vol>=cfg.limit;$('down').disabled=!ok||!live||!on||S.vol<=-100;$('mute').disabled=!live||!on;
   document.querySelectorAll('#src button').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.i===S.src);b.disabled=!live||!on});
-  document.querySelectorAll('#pre button').forEach(b=>b.disabled=!live||!on);
+  document.querySelectorAll('#pre button,#sce button').forEach(b=>b.disabled=!live||!on);
+  document.querySelectorAll('#mod button').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.i===S.mode);b.disabled=!live||!on});
+  $('tone').disabled=!live||!on;tones();
   $('link').hidden=!canBT||mode==='live';$('cut').disabled=mode!=='live';$('all').disabled=!canBT;
 }
 function lists(){
   shown=S.src;const n=IN.filter((_,i)=>cfg.show[i]||i===S.src).length;$('src').classList.toggle('two',n<3||n===4);
-  fill($('src'),IN.map((n,i)=>[i,cfg.names[i]||n]).filter(([i])=>cfg.show[i]||i===S.src),S.src,i=>{S.src=i;send(0x0F,i);later();draw()});
+  fill($('src'),IN.map((n,i)=>[i,cfg.names[i]||n]).filter(([i])=>cfg.show[i]||i===S.src),S.src,i=>{S.src=i;touch(GET.src);send(0x0F,i);later();draw()});
+  fill($('mod'),MODES,S.mode,i=>{S.mode=i;touch(GET.mode);send(0x94,i);later();draw()});
+  fill($('sce'),cfg.scenes.map((x,i)=>[i,x.n||'Szene '+(i+1)]),undefined,scene);
   fill($('pre'),cfg.pre.map((n,i)=>[i,n||'Preset '+(i+1)]),undefined,(i,b)=>{send(0x49,i+1);if(blind)S.vol=null;b.classList.add('f');draw();setTimeout(()=>b.classList.remove('f'),500);later()});
   draw();
 }
@@ -194,7 +222,7 @@ const PLANS=[
   ['einzeln, sofort',id=>[0x40,1,id],0,0,7],
   ['neue Abfrage, sofort',id=>[0x86,4,id,...ALL.filter(x=>x!==id).slice(0,3)],0,0,7],
 ];
-let busy=false,plan=null;
+let busy=false,plan=null,turn=0;
 const pause=ms=>ms?new Promise(r=>setTimeout(r,ms)):null;
 async function sniff(first,gap,n,want,quiet){
   const c=ch,t0=performance.now(),seen=[],log=[];pulling=true;
@@ -224,29 +252,44 @@ async function ask(quiet){
   if(Date.now()<hold){setTimeout(()=>ask(quiet),1000);return}
   busy=true;
   try{
-    if(rx){await raw([0x40,4,...ALL],quiet);return}
+    if(rx){await raw([0x40,4,...ALL],quiet===true);await raw([0x40,5,GET.mode,GET.bass,GET.high,GET.loud,GET.lip],quiet===true);return}
     const seen=new Set();
     if(!plan){
       for(const p of PLANS){
         if(!canRead||mode!=='live')return;
-        if(!quiet)note('Versuch: '+p[0]);
-        const got=await get(GET.vol,p,quiet);got.forEach(x=>seen.add(x));
+        if(quiet!==true)note('Versuch: '+p[0]);
+        const got=await get(GET.vol,p,quiet===true);got.forEach(x=>seen.add(x));
         if(rx)return;
         if(got.includes(GET.vol)){plan=p;note('Klappt: '+p[0]);break}
       }
       if(!plan)return;
     }
-    for(const id of ALL){
+    // Im Hintergrund: Lautstärke immer, von den übrigen Werten reihum einen
+    const rest=[GET.src,GET.pow,GET.mute,GET.mode];
+    const list=quiet===true?[GET.vol,rest[turn++%rest.length]]:Array.isArray(quiet)?quiet:[GET.vol,...rest];
+    for(const id of list){
       if(mode!=='live'||!canRead)return;
-      if(!seen.has(id))(await sure(id,quiet)).forEach(x=>seen.add(x));
+      if(seen.has(id)||miss[id]>2)continue;
+      const g=await sure(id,quiet===true);g.forEach(x=>seen.add(x));
+      if(g.includes(id))miss[id]=0;
+      else{miss[id]=(miss[id]||0)+1;if(miss[id]===3)note('Keine Antwort auf '+hex([id])+', frage nicht weiter')}
     }
   }finally{busy=false}
 }
 const within=(p,ms)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error('keine Antwort')),ms))]);
-const later=()=>setTimeout(ask,700);
+let lt=0;
+const later=()=>{clearTimeout(lt);const go=()=>{if(busy)lt=setTimeout(go,400);else ask()};lt=setTimeout(go,1300)};
+// Nach eigener Eingabe kurz keine (veralteten) Rückmeldungen zu diesem Wert annehmen
+const held={},touch=(id,ms=1200)=>held[id]=Date.now()+ms,free=id=>Date.now()>(held[id]||0);
+let miss={};
 // Lautstärke: beim Drehen immer nur den neuesten Wert senden
-let vNext=null,vBusy=false;
-async function pushVol(){if(vBusy)return;vBusy=true;while(vNext!==null){const v=vNext;vNext=null;await raw([0x0B,1,v+100]);await new Promise(r=>setTimeout(r,60))}vBusy=false}
+const next=new Map();let vBusy=false;
+async function push(cmd,v){
+  if(mode!=='live')return;
+  next.set(cmd,v);if(vBusy)return;vBusy=true;
+  while(next.size){const [c,x]=next.entries().next().value;next.delete(c);await raw([c,1,x]);await pause(60)}
+  vBusy=false;
+}
 function setVol(v){
   if(S.vol===null||mode==='off'||S.pow===false)return;
   v=Math.round(v);
@@ -254,7 +297,7 @@ function setVol(v){
   v=Math.max(-100,Math.min(0,v));
   if(v===S.vol)return;
   S.vol=v;hold=Date.now()+900;draw();
-  if(mode==='live'){vNext=v;pushVol()}
+  push(0x0B,v+100);
 }
 function frames(d){
   const out=[];let p=d[0]===0x86?2:0;
@@ -272,7 +315,13 @@ function take(v,mark){
     if(p.length)seen.push(c);
     if(!p.length)continue;
     if(c===GET.vol){if(S.vol===null||blind)say('Verbunden');blind=false;if(Date.now()>hold)S.vol=Math.min(p[0],100)-100}
+    else if(!free(c))continue;
     else if(c===GET.src)S.src=p[0];
+    else if(c===GET.mode)S.mode=p[0];
+    else if(c===GET.bass)S.bass=p[0];
+    else if(c===GET.high)S.high=p[0];
+    else if(c===GET.loud)S.loud=p[0];
+    else if(c===GET.lip)S.lip=p[0];
     else if(c===GET.pow)S.pow=p[0]===0;
     else if(c===GET.mute)S.mute=!!p[0];
     else if(c===GET.type&&type===null){type=p.length>1?p[1]:0;note('Gerätetyp '+type);if(type!==7)say('Verbunden, aber unerwarteter Gerätetyp '+type+'. Eingänge können falsch benannt sein.')}
@@ -284,13 +333,13 @@ async function open(){
   c.addEventListener('characteristicvaluechanged',got);
   const P=c.properties||{};note('Merkmal: '+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>P[k]).join(', '));
   try{await within(c.startNotifications(),4000);note('Rückmeldungen abonniert')}catch(e){note('Rückmeldungen nicht abonnierbar: '+e.message)}
-  ch=c;rx=0;canRead=true;blind=false;type=null;S={vol:null,src:null,pow:null,mute:null};mode='live';say('Verbunden, lese Status …');draw();
+  ch=c;rx=0;canRead=true;blind=false;type=null;S={vol:null,src:null,pow:null,mute:null,mode:null,bass:null,high:null,loud:null,lip:null};miss={};mode='live';say('Verbunden, lese Status …');draw();
   await raw([0x4D,1,1]);plan=null;await ask();if(ch===c&&!rx)await get(GET.type,plan||PLANS[0]);else if(ch===c)await raw([0x40,1,GET.type]);
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)ask(true)},4000);
   setTimeout(()=>{if(ch===c&&S.vol===null){blind=true;note('Betrieb ohne Rückmeldung');say('Verbunden, ohne Rückmeldung');draw()}},1500);
 }
 async function lost(){
-  clearInterval(poll);ch=null;vNext=null;mode='off';note('Verbindung getrennt');draw();
+  clearInterval(poll);ch=null;next.clear();mode='off';note('Verbindung getrennt');draw();
   if(!wanted){say('Getrennt');return}
   for(let i=0;i<4&&wanted;i++){say('Verbindung weg, versuche es erneut …');await new Promise(r=>setTimeout(r,1500));try{await open();return}catch(e){note(e.message)}}
   if(wanted)say('Nicht verbunden');
@@ -311,8 +360,8 @@ async function connect(any){
 $('link').onclick=()=>connect(false);
 $('all').onclick=()=>{$('sheet').close();connect(true)};
 $('cut').onclick=()=>{wanted=false;dev?.gatt.disconnect()};
-$('power').onclick=()=>{S.pow=S.pow===false;send(0x1F,S.pow?0:1);later();draw()};
-$('mute').onclick=()=>{S.mute=!S.mute;send(0x4B,S.mute?1:0);later();draw()};
+$('power').onclick=()=>{S.pow=S.pow===false;touch(GET.pow,2500);send(0x1F,S.pow?0:1);later();draw()};
+$('mute').onclick=()=>{S.mute=!S.mute;touch(GET.mute);send(0x4B,S.mute?1:0);later();draw()};
 // Tippen: 1 dB. Gedrückt halten: weiterlaufen, bis losgelassen wird
 [['up',1],['down',-1]].forEach(([id,d])=>{
   const b=$(id);let t=0;
@@ -338,12 +387,57 @@ D.onpointermove=e=>{
 D.onpointerup=D.onpointercancel=()=>{last=null};
 D.onkeydown=e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5}[e.key];if(k){e.preventDefault();setVol(S.vol+k)}};
 
+const TONES=[['bass','Bass',0x21,v=>((v-20)/2).toLocaleString('de-DE',{signDisplay:'exceptZero'})+' dB'],['high','Mitten und Höhen',0x23,v=>((v-20)/2).toLocaleString('de-DE',{signDisplay:'exceptZero'})+' dB'],['lip','Ton verzögern (Lippensynchronität)',0x96,v=>v*10+' ms']];
+$('tones').innerHTML=TONES.map(([k,n])=>`<div class="t"><label for="t-${k}">${n}<span id="v-${k}"></span></label><input type="range" id="t-${k}" min="0" max="40" step="1"></div>`).join('');
+function tones(){
+  for(const [k,,,f] of TONES){const e=$('t-'+k);if(!e)return;$('v-'+k).textContent=S[k]===null?'–':f(S[k]);if(S[k]!==null&&+e.value!==S[k])e.value=S[k];e.disabled=S[k]===null}
+  $('loud').setAttribute('aria-pressed',!!S.loud);$('loud').disabled=S.loud===null;$('flat').disabled=S.bass===null&&S.high===null;
+}
+const setTone=(k,v)=>{const t=TONES.find(x=>x[0]===k);S[k]=v;touch(GET[k]);push(t[2],v);draw()};
+TONES.forEach(([k])=>$('t-'+k).oninput=e=>setTone(k,+e.target.value));
+$('loud').onclick=()=>{S.loud=S.loud?0:1;touch(GET.loud);send(0x2B,S.loud);draw()};
+$('flat').onclick=()=>{if(S.bass!==null)setTone('bass',20);if(S.high!==null)setTone('high',20)};
+$('tclose').onclick=()=>$('ts').close();$('ts').onclick=e=>{if(e.target===$('ts'))$('ts').close()};
+$('tone').onclick=async()=>{
+  $('ts').showModal();if(mode!=='live')return;
+  $('tinfo').textContent='Lese Werte vom Gerät …';
+  const ids=[GET.bass,GET.high,GET.loud,GET.lip];ids.forEach(i=>miss[i]=0);
+  for(let i=0;i<15&&busy;i++)await pause(300);
+  await ask(ids);
+  $('tinfo').textContent=['bass','high','loud','lip'].some(k=>S[k]===null)?'Nicht alle Werte lesbar. Seite schließen und noch einmal öffnen.':'Änderungen wirken sofort am Gerät.';
+};
+let running=false;
+async function scene(i,b){
+  if(running)return;running=true;b.classList.add('f');
+  const x=cfg.scenes[i],v=x.vol===null?null:Math.min(x.vol,cfg.limit),quieter=v!==null&&S.vol!==null&&v<S.vol;
+  try{
+    if(quieter){setVol(v);await pause(300)}         // erst leiser, dann umschalten
+    if(x.src!==null&&x.src!==S.src){S.src=x.src;touch(GET.src,3000);draw();await send(0x0F,x.src);await pause(700)}
+    if(x.mode!==null&&x.mode!==S.mode){S.mode=x.mode;touch(GET.mode,2500);draw();await send(0x94,x.mode);await pause(300)}
+    if(v!==null&&!quieter)setVol(v);
+  }finally{running=false;b.classList.remove('f');lists();later()}
+}
 function el(t,o){return Object.assign(document.createElement(t),o)}
 IN.forEach((n,i)=>{
   const r=el('div',{className:'r'}),l=el('label',{textContent:n,htmlFor:'n'+i}),t=el('input',{type:'text',id:'n'+i,value:cfg.names[i],placeholder:n,maxLength:18}),c=el('input',{type:'checkbox',id:'c'+i,checked:cfg.show[i]});
   c.setAttribute('aria-label',n+' anzeigen');
   t.oninput=()=>{cfg.names[i]=t.value.trim();save();lists()};c.onchange=()=>{cfg.show[i]=c.checked;save();lists()};
   r.append(l,t,c);$('names').append(r);
+});
+cfg.scenes.forEach((x,i)=>{
+  const box=el('div',{className:'s'}),row=(t,id,e)=>{e.id=id;box.append(el('label',{textContent:t,htmlFor:id}),e);return e};
+  const sel=(opts,cur)=>{const e=el('select');e.append(...opts.map(([v,t])=>el('option',{value:v===null?'':v,textContent:t})));e.value=cur===null?'':cur;return e};
+  const num=e=>e.value===''?null:+e.value;
+  const vols=[[null,'nicht ändern']];for(let v=-70;v<=0;v++)vols.push([v,dbText(v)+' dB']);
+  const n=row('Name','s'+i+'n',el('input',{type:'text',value:x.n,maxLength:16}));
+  const q=row('Quelle','s'+i+'q',sel([[null,'nicht ändern'],...IN.map((t,k)=>[k,cfg.names[k]&&cfg.names[k]!==t?cfg.names[k]+' ('+t+')':t])],x.src));
+  const m=row('Klangmodus','s'+i+'m',sel([[null,'nicht ändern'],...MODES],x.mode));
+  const v=row('Lautstärke','s'+i+'v',sel(vols,x.vol));
+  const put=()=>{x.n=n.value.trim();x.src=num(q);x.mode=num(m);x.vol=num(v);save();lists()};
+  n.oninput=put;q.onchange=m.onchange=v.onchange=put;
+  const b=el('button',{textContent:'Aktuellen Stand übernehmen'});
+  b.onclick=()=>{if(S.src!==null)q.value=S.src;if(MODES.some(z=>z[0]===S.mode))m.value=S.mode;if(S.vol!==null)v.value=Math.max(-70,S.vol);put();b.textContent='Übernommen';setTimeout(()=>b.textContent='Aktuellen Stand übernehmen',1500)};
+  box.append(b);$('snames').append(box);
 });
 cfg.pre.forEach((n,i)=>{
   const r=el('div',{className:'r'}),l=el('label',{textContent:'Preset '+(i+1),htmlFor:'p'+i}),t=el('input',{type:'text',id:'p'+i,value:n,maxLength:18}),b=el('button',{textContent:'Aktuelle Einstellungen speichern'});
