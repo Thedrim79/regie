@@ -140,7 +140,7 @@ dialog button{background:var(--bg);padding:0 16px}
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
   <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
-  <h3>Protokoll</h3><p>Version 8. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <h3>Protokoll</h3><p>Version 9. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
@@ -329,7 +329,7 @@ function take(v,mark){
   if(S.src!==shown)lists();else draw();return seen;
 }
 async function open(){
-  const g=await dev.gatt.connect(),s=await g.getPrimaryService(SVC),c=await s.getCharacteristic(CHR);
+  const g=await within(dev.gatt.connect(),12000),s=await g.getPrimaryService(SVC),c=await s.getCharacteristic(CHR);
   c.addEventListener('characteristicvaluechanged',got);
   const P=c.properties||{};note('Merkmal: '+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>P[k]).join(', '));
   try{await within(c.startNotifications(),4000);note('Rückmeldungen abonniert')}catch(e){note('Rückmeldungen nicht abonnierbar: '+e.message)}
@@ -338,26 +338,58 @@ async function open(){
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)ask(true)},4000);
   setTimeout(()=>{if(ch===c&&S.vol===null){blind=true;note('Betrieb ohne Rückmeldung');say('Verbunden, ohne Rückmeldung');draw()}},1500);
 }
+let trying=false,failed=false;
+// Verbinden mit bereits bekanntem Gerät, ohne Auswahlliste
+async function join(tries,text){
+  if(trying||mode==='live'||!dev)return mode==='live';
+  trying=true;mode='off';$('link').disabled=true;draw();
+  try{
+    for(let i=0;i<tries;i++){
+      say(text);
+      try{await open();wanted=true;return true}
+      catch(e){note((e.name||'Fehler')+': '+e.message);try{dev.gatt.disconnect()}catch{}}
+      if(i<tries-1)await pause(1500);
+    }
+    say('nuXinema nicht erreichbar. Ist die X-Remote App geschlossen?');return false;
+  }finally{trying=false;$('link').disabled=false;draw()}
+}
 async function lost(){
+  if(mode!=='live')return;
   clearInterval(poll);ch=null;next.clear();mode='off';note('Verbindung getrennt');draw();
   if(!wanted){say('Getrennt');return}
-  for(let i=0;i<4&&wanted;i++){say('Verbindung weg, versuche es erneut …');await new Promise(r=>setTimeout(r,1500));try{await open();return}catch(e){note(e.message)}}
-  if(wanted)say('Nicht verbunden');
+  await pause(1000);if(wanted)join(4,'Verbindung weg, versuche es erneut …');
+}
+function adopt(d){
+  if(dev===d)return;
+  if(dev){dev.removeEventListener('gattserverdisconnected',lost);clearInterval(poll);ch=null;mode='off';if(dev.gatt.connected)dev.gatt.disconnect()}
+  dev=d;d.addEventListener('gattserverdisconnected',lost);
 }
 async function connect(any){
-  const o={optionalServices:[SVC]};
-  if(any)o.acceptAllDevices=true;else o.filters=[{services:[ADV]},{services:[SVC]},...['nubert','Nubert','nuXinema','NuXinema'].map(namePrefix=>({namePrefix}))];
+  if(trying)return;
+  const o=any?{acceptAllDevices:true,optionalServices:[SVC]}:{filters:[{namePrefix:'nuXinema'}],optionalServices:[SVC]};
   let d;
   try{d=await navigator.bluetooth.requestDevice(o)}catch(e){note(e.name+': '+e.message);say('Kein Gerät gewählt');return}
-  if(dev&&dev!==d){wanted=false;dev.removeEventListener('gattserverdisconnected',lost);if(dev.gatt.connected)dev.gatt.disconnect()}
-  if(dev!==d)d.addEventListener('gattserverdisconnected',lost);
-  dev=d;mode='off';note('Gewählt: '+(d.name||'ohne Namen'));say('Verbinde …');draw();
-  try{await open();wanted=true}
-  catch(e){note(e.name+': '+e.message);say('Verbindung fehlgeschlagen. Ist die X-Remote App geschlossen?');draw()}
+  adopt(d);note('Gewählt: '+(d.name||'ohne Namen'));
+  if(await join(2,'Verbinde …')){cfg.dev=d.id;save()}
+}
+// Beim Öffnen: gemerktes Gerät suchen und direkt verbinden
+async function auto(){
+  if(!canBT)return;
+  mode='off';for(const k in S)S[k]=null;say('Suche nuXinema …');lists();
+  if(!navigator.bluetooth.getDevices){note('Browser merkt sich keine Geräte');say('Bitte einmal verbinden');return}
+  try{
+    const l=await within(navigator.bluetooth.getDevices(),5000);
+    note('Gemerkte Geräte: '+(l.map(d=>d.name||'ohne Namen').join(', ')||'keine'));
+    const d=(cfg.dev&&l.find(d=>d.id===cfg.dev))||l.find(d=>/^nuxinema/i.test(d.name||''));
+    if(!d){say('Bitte einmal verbinden, danach geht es automatisch');return}
+    if(dev)return;                       // inzwischen von Hand gewählt
+    adopt(d);note('Automatisch: '+(d.name||'gemerktes Gerät'));
+    await join(3,'Verbinde mit nuXinema …');
+  }catch(e){note('Gemerkte Geräte nicht lesbar: '+e.message);say('Bitte einmal verbinden')}
 }
 
 /* ---------- Bedienung ---------- */
-$('link').onclick=()=>connect(false);
+$('link').onclick=()=>dev&&/^nuxinema/i.test(dev.name||'')&&!failed?join(2,'Verbinde …').then(ok=>{failed=!ok}):connect(false).then(()=>{failed=false});
 $('all').onclick=()=>{$('sheet').close();connect(true)};
 $('cut').onclick=()=>{wanted=false;dev?.gatt.disconnect()};
 $('power').onclick=()=>{S.pow=S.pow===false;touch(GET.pow,2500);send(0x1F,S.pow?0:1);later();draw()};
@@ -459,8 +491,8 @@ $('sok').onclick=()=>{S.vol=+$('sv').value;if(S.pow===null)S.pow=true;note('Abgl
 $('res').onclick=()=>{if(S.vol!==null)$('sv').value=S.vol;svt();S.vol=null;$('sheet').close();draw()};
 $('slog').onclick=async()=>{let t='Kopiert';try{await navigator.clipboard.writeText(lines.join('\n'))}catch{t='Ging nicht, siehe Einstellungen'}$('slog').textContent=t;setTimeout(()=>$('slog').textContent='Protokoll kopieren',2500)};
 $('copy').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(lines.join('\n')||'leer')}catch{ok=false;getSelection().selectAllChildren($('log'))}$('copy').textContent=ok?'Kopiert':'Markiert, bitte von Hand kopieren';setTimeout(()=>$('copy').textContent='Protokoll kopieren',2500)};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)ask(true)});
-lists();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(mode==='live')ask(true);else if(dev&&wanted)join(3,'Verbinde wieder …')});
+lists();auto();
 }
 </script>
 </body>
