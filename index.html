@@ -116,7 +116,7 @@ dialog button{background:var(--bg);padding:0 16px}
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
   <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
-  <h3>Protokoll</h3><p>Version 4. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <h3>Protokoll</h3><p>Version 5. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
@@ -171,31 +171,55 @@ function raw(bytes,quiet){
   q=q.then(async()=>{if(c!==ch)return;if(!quiet)note('→ '+hex(u));await(c.writeValueWithResponse?c.writeValueWithResponse(u):c.writeValue(u))}).catch(e=>note('Fehler beim Senden: '+e.message));
   return q;
 }
-const send=(cmd,v)=>{if(mode==='live')raw([cmd,1,v])};
-// Der nuXinema schickt Antworten nicht von selbst ans iPhone. Lesen liefert nur die jeweils letzte Antwort,
-// deshalb: Wert anfragen und so lange lesen, bis genau diese Antwort da ist.
-let busy=false,batch=null;
-async function fetchId(cmd,ids,want,quiet){
-  const c=ch;await raw([cmd,ids.length,...ids],quiet);
-  for(let i=0;i<7&&c===ch&&canRead;i++){
-    await new Promise(r=>setTimeout(r,i?90:120));
-    if(rx)return true;
-    pulling=true;
-    try{const v=await within(c.readValue(),2500);if(v&&take(v,'⇠ ').includes(want)){pulling=false;return true}}
-    catch(e){canRead=false;note('Direktes Lesen nicht möglich: '+e.message)}
-    pulling=false;
+const send=async(cmd,v)=>{if(mode!=='live')return;await raw([cmd,1,v]);if(!busy&&!rx&&canRead){busy=true;try{await sniff(0,0,4)}finally{busy=false}}};
+// Der nuXinema schickt Antworten nicht von selbst ans iPhone und hält sie nur Sekundenbruchteile lesbar.
+// Deshalb direkt nach der Anfrage lückenlos lesen. Welche Abfrageart klappt, wird beim Verbinden ausprobiert.
+const ALL=[GET.vol,GET.src,GET.pow,GET.mute];
+const third=id=>{const o=[...ALL,GET.type].filter(x=>x!==id);return [0x40,4,o[0],o[1],id,o[2]]};
+const PLANS=[
+  ['dritte Stelle, sofort',third,0,0,9],
+  ['dritte Stelle, 150 ms',third,150,60,3],
+  ['vierfach, sofort',id=>[0x40,4,id,id,id,id],0,0,9],
+  ['einzeln, sofort',id=>[0x40,1,id],0,0,7],
+  ['neue Abfrage, sofort',id=>[0x86,4,id,...ALL.filter(x=>x!==id).slice(0,3)],0,0,7],
+];
+let busy=false,plan=null;
+const pause=ms=>ms?new Promise(r=>setTimeout(r,ms)):null;
+async function sniff(first,gap,n,want,quiet){
+  const c=ch,t0=performance.now(),seen=[],log=[];pulling=true;
+  for(let i=0;i<n&&c===ch&&canRead&&!rx;i++){
+    await pause(i?gap:first);
+    try{
+      const v=await within(c.readValue(),2500);
+      if(v){log.push('+'+Math.round(performance.now()-t0)+' '+hex(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)));seen.push(...take(v,null))}
+    }catch(e){canRead=false;note('Direktes Lesen nicht möglich: '+e.message)}
+    if(want!==undefined&&seen.includes(want))break;
   }
-  return false;
+  pulling=false;if(!quiet&&log.length)note('⇠ '+log.join(' | '));
+  return seen;
 }
+async function get(id,p,quiet){await raw(p[1](id),quiet);return sniff(p[2],p[3],p[4],id,quiet)}
 async function ask(quiet){
   if(mode!=='live'||busy||(blind&&!canRead))return;
   if(Date.now()<hold){setTimeout(()=>ask(quiet),1000);return}
   busy=true;
   try{
-    const all=[GET.vol,GET.src,GET.pow,GET.mute];
-    if(rx){await raw([batch===false?0x40:0x86,4,...all],quiet);return}
-    if(batch!==false){const ok=await fetchId(0x86,all,GET.vol,quiet);if(batch===null){batch=ok;note('Sammelabfrage: '+(ok?'ja':'nein, frage einzeln'))}if(ok)return}
-    for(const id of all){if(mode!=='live')break;await fetchId(0x40,[id],id,quiet)}
+    if(rx){await raw([0x40,4,...ALL],quiet);return}
+    const seen=new Set();
+    if(!plan){
+      for(const p of PLANS){
+        if(!canRead||mode!=='live')return;
+        if(!quiet)note('Versuch: '+p[0]);
+        const got=await get(GET.vol,p,quiet);got.forEach(x=>seen.add(x));
+        if(rx)return;
+        if(got.includes(GET.vol)){plan=p;note('Klappt: '+p[0]);break}
+      }
+      if(!plan)return;
+    }
+    for(const id of ALL){
+      if(mode!=='live'||!canRead)return;
+      if(!seen.has(id))(await get(id,plan,quiet)).forEach(x=>seen.add(x));
+    }
   }finally{busy=false}
 }
 const within=(p,ms)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(new Error('keine Antwort')),ms))]);
@@ -218,11 +242,11 @@ function frames(d){
   return out;
 }
 let lastIn='';
-function got(ev){const v=ev.target?.value;if(!v)return;if(!pulling)rx++;take(v,'← ')}
+function got(ev){const v=ev.target?.value;if(!v)return;if(pulling)return;rx++;take(v,'← ')}
 let pulling=false;
 function take(v,mark){
   const d=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),h=hex(d);
-  if(h!==lastIn)note(mark+h);lastIn=h;
+  if(mark&&h!==lastIn)note(mark+h);lastIn=h;
   const seen=[];
   for(const [c,p] of frames(d)){
     if(p.length)seen.push(c);
@@ -241,7 +265,7 @@ async function open(){
   const P=c.properties||{};note('Merkmal: '+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>P[k]).join(', '));
   try{await within(c.startNotifications(),4000);note('Rückmeldungen abonniert')}catch(e){note('Rückmeldungen nicht abonnierbar: '+e.message)}
   ch=c;rx=0;canRead=true;blind=false;type=null;S={vol:null,src:null,pow:null,mute:null};mode='live';say('Verbunden, lese Status …');draw();
-  await raw([0x4D,1,1]);batch=null;await ask();if(ch===c)await fetchId(0x40,[GET.type],GET.type);
+  await raw([0x4D,1,1]);plan=null;await ask();if(ch===c&&!rx)await get(GET.type,plan||PLANS[0]);else if(ch===c)await raw([0x40,1,GET.type]);
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)ask(true)},4000);
   setTimeout(()=>{if(ch===c&&S.vol===null){blind=true;note('Betrieb ohne Rückmeldung');say('Verbunden, ohne Rückmeldung');draw()}},1500);
 }
