@@ -42,7 +42,7 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 </div>
 <style>
 #vol{text-align:center;transition:opacity .2s}
-#dial{position:relative;width:min(100%,43vh,370px);min-width:230px;aspect-ratio:1/.9;margin:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;border-radius:50%}
+#dial{position:relative;width:min(100%,38vh,340px);min-width:220px;aspect-ratio:1/.9;margin:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;border-radius:50%}
 #dial svg{width:100%;height:100%;display:block;overflow:visible}
 #dial line{stroke:var(--line);stroke-width:4;stroke-linecap:round}
 #dial line.a{stroke:var(--hot)}
@@ -51,7 +51,7 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 #db{font-size:clamp(52px,17vw,78px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 #now{font-size:16px;color:var(--soft)}
 #steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:4px}
-#steps button{min-height:52px}
+#steps button{min-height:64px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#steps #up svg,#steps #down svg{width:30px;height:30px}
 #mute[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .off{opacity:.35}
 #sync{margin-top:14px;padding:16px;border-radius:18px;background:var(--ink);color:var(--on);text-align:left}
@@ -80,6 +80,7 @@ header button{width:48px;height:48px;border-radius:50%;flex:none}
 <style>
 #pick h2{font-size:15px;font-weight:500;color:var(--soft);margin:4px 0 6px}
 .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g.two{grid-template-columns:repeat(2,minmax(0,1fr))}.g.two button{min-height:64px;font-size:18px}
 .g+h2{margin-top:14px!important}
 .g button{min-height:50px;padding:6px 4px;font-weight:500;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
 .g button[aria-pressed=true]{background:var(--hot);color:var(--on);font-weight:700}
@@ -116,7 +117,7 @@ dialog button{background:var(--bg);padding:0 16px}
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
   <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
-  <h3>Protokoll</h3><p>Version 5. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <h3>Protokoll</h3><p>Version 6. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
@@ -126,8 +127,16 @@ const SVC='8e2ceaaa-0e27-11e7-93ae-92361f002671',CHR='8e2cece4-0e27-11e7-93ae-92
 // Eingangsnummern des Modells "deCodeX" (Typ 7) im Nubert-Protokoll
 const IN=['HDMI eARC','HDMI 1','HDMI 2','HDMI 3','AUX','Bluetooth','Coax','Optisch','Port'];
 const GET={vol:0x0A,src:0x0E,pow:0x1E,mute:0x4A,type:0x4C};
-const cfg={names:[...IN],show:IN.map(()=>true),pre:['Preset 1','Preset 2','Preset 3'],limit:-20};
-try{Object.assign(cfg,JSON.parse(localStorage.getItem('regie')||'{}'))}catch{}
+const MY={1:'Apple TV',7:'WiiM Pro'}; // genutzte Eingänge
+const cfg={names:IN.map((n,i)=>MY[i]||n),show:IN.map((_,i)=>i in MY),pre:['Preset 1','Preset 2','Preset 3'],limit:-20};
+try{
+  const o=JSON.parse(localStorage.getItem('regie')||'{}');
+  if(o.v!==6){ // ältere Speicherung: nur wirklich selbst vergebene Namen behalten
+    if(o.names)o.names=o.names.map((n,i)=>n&&n!==IN[i]?n:cfg.names[i]);
+    if(o.show&&o.show.every(x=>x))delete o.show;
+  }
+  Object.assign(cfg,o,{v:6});
+}catch{}
 const save=()=>{try{localStorage.setItem('regie',JSON.stringify(cfg))}catch{}};
 const canBT=!!navigator.bluetooth;
 let S={vol:-42,src:1,pow:true,mute:false},mode='demo',dev=null,ch=null,type=null,hold=0,wanted=false,poll=0,lines=[],rx=0,canRead=true,blind=false;
@@ -136,6 +145,7 @@ let S={vol:-42,src:1,pow:true,mute:false},mode='demo',dev=null,ch=null,type=null
 const N=50,svg=document.querySelector('#dial svg');
 svg.innerHTML=Array.from({length:N+1},(_,i)=>{const a=(135+270*i/N)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),r=i%5?122:114;return `<line x1="${150+r*c}" y1="${150+r*s}" x2="${150+140*c}" y2="${150+140*s}"/>`}).join('');
 const ticks=[...svg.children],dbText=v=>(v<0?'−':'')+Math.abs(v);
+let shown;
 const say=t=>$('status').textContent=t;
 function fill(box,items,cur,click){box.replaceChildren(...items.map(([i,t])=>{const b=document.createElement('button');b.textContent=t;b.dataset.i=i;if(cur!==undefined)b.setAttribute('aria-pressed',i===cur);b.onclick=()=>click(i,b);return b}))}
 function draw(){
@@ -156,7 +166,8 @@ function draw(){
   $('link').hidden=!canBT||mode==='live';$('cut').disabled=mode!=='live';$('all').disabled=!canBT;
 }
 function lists(){
-  fill($('src'),IN.map((n,i)=>[i,cfg.names[i]||n]).filter(([i])=>cfg.show[i]),S.src,i=>{S.src=i;send(0x0F,i);later();draw()});
+  shown=S.src;const n=IN.filter((_,i)=>cfg.show[i]||i===S.src).length;$('src').classList.toggle('two',n<3||n===4);
+  fill($('src'),IN.map((n,i)=>[i,cfg.names[i]||n]).filter(([i])=>cfg.show[i]||i===S.src),S.src,i=>{S.src=i;send(0x0F,i);later();draw()});
   fill($('pre'),cfg.pre.map((n,i)=>[i,n||'Preset '+(i+1)]),undefined,(i,b)=>{send(0x49,i+1);if(blind)S.vol=null;b.classList.add('f');draw();setTimeout(()=>b.classList.remove('f'),500);later()});
   draw();
 }
@@ -257,7 +268,7 @@ function take(v,mark){
     else if(c===GET.mute)S.mute=!!p[0];
     else if(c===GET.type&&type===null){type=p.length>1?p[1]:0;note('Gerätetyp '+type);if(type!==7)say('Verbunden, aber unerwarteter Gerätetyp '+type+'. Eingänge können falsch benannt sein.')}
   }
-  draw();return seen;
+  if(S.src!==shown)lists();else draw();return seen;
 }
 async function open(){
   const g=await dev.gatt.connect(),s=await g.getPrimaryService(SVC),c=await s.getCharacteristic(CHR);
@@ -293,7 +304,17 @@ $('all').onclick=()=>{$('sheet').close();connect(true)};
 $('cut').onclick=()=>{wanted=false;dev?.gatt.disconnect()};
 $('power').onclick=()=>{S.pow=S.pow===false;send(0x1F,S.pow?0:1);later();draw()};
 $('mute').onclick=()=>{S.mute=!S.mute;send(0x4B,S.mute?1:0);later();draw()};
-$('up').onclick=()=>setVol(S.vol+1);$('down').onclick=()=>setVol(S.vol-1);
+// Tippen: 1 dB. Gedrückt halten: weiterlaufen, bis losgelassen wird
+[['up',1],['down',-1]].forEach(([id,d])=>{
+  const b=$(id);let t=0;
+  const stop=()=>{clearTimeout(t);t=0};
+  const run=()=>{if(b.disabled||document.hidden)return stop();setVol(S.vol+d);t=setTimeout(run,170)};
+  b.onpointerdown=e=>{if(e.button||b.disabled)return;stop();setVol(S.vol+d);t=setTimeout(run,450)};
+  ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(x=>b.addEventListener(x,stop));
+  addEventListener('pointerup',stop);addEventListener('blur',stop);
+  b.oncontextmenu=e=>e.preventDefault();
+  b.onclick=e=>{if(!e.detail)setVol(S.vol+d)}; // Tastatur und VoiceOver
+});
 const D=$('dial');let last=null,acc=0;
 const ang=e=>{const r=D.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.width/2;return Math.hypot(x,y)<30?null:Math.atan2(y,x)*180/Math.PI};
 D.onpointerdown=e=>{if(S.vol===null)return;D.setPointerCapture(e.pointerId);last=ang(e);acc=S.vol};
