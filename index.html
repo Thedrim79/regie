@@ -119,11 +119,21 @@ dialog button{background:var(--bg);padding:0 16px}
 <dialog id="ts" aria-labelledby="tt">
   <div class="top"><h2 id="tt">Klang</h2><button id="tclose">Fertig</button></div>
   <p id="tinfo">Änderungen wirken sofort am Gerät.</p>
+  <div id="cen">
+    <div class="t" id="cslide" hidden><label for="t-cen">Center<span id="v-cen"></span></label><input type="range" id="t-cen" min="-10" max="10" step="1"></div>
+    <div id="cset">
+      <h3>Center-Pegel</h3><p id="ctext"></p>
+      <label id="cl" for="cv" hidden>Am Gerät steht jetzt <select id="cv"></select></label>
+      <div class="b"><button id="cgo">Center einrichten</button><button id="cno" hidden>Abbrechen</button></div>
+    </div>
+  </div>
   <div id="tones"></div>
-  <div class="b"><button id="loud" aria-pressed="false">Loudness</button><button id="flat">Bass und Höhen neutral</button></div>
+  <div class="b"><button id="loud" aria-pressed="false">Loudness</button><button id="flat">Bass und Höhen neutral</button><button id="cre" hidden>Center neu einrichten</button></div>
 </dialog>
 <style>
-.t{margin:18px 0}.t label{display:flex;justify-content:space-between;font-weight:700}.t label span{font-variant-numeric:tabular-nums}
+.t{margin:18px 0}#cset{background:var(--bg);border-radius:16px;padding:14px;margin-top:12px}#cset h3{margin:0}#cset button{background:var(--field)}
+#cl{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}#cv{height:44px;border:0;border-radius:12px;background:var(--field);color:var(--ink);font:inherit;padding:0 12px}
+.t label{display:flex;justify-content:space-between;font-weight:700}.t label span{font-variant-numeric:tabular-nums}
 .t input{width:100%;height:44px;accent-color:var(--hot)}
 #loud[aria-pressed=true]{background:var(--hot);color:var(--on)}
 .s{background:var(--bg);border-radius:16px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:center;font-size:15px}
@@ -140,7 +150,7 @@ dialog button{background:var(--bg);padding:0 16px}
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
   <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
-  <h3>Protokoll</h3><p>Version 9. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <h3>Protokoll</h3><p>Version 10. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
@@ -163,7 +173,8 @@ try{
 }catch{}
 const save=()=>{try{localStorage.setItem('regie',JSON.stringify(cfg))}catch{}};
 const canBT=!!navigator.bluetooth;
-let S={vol:-42,src:1,pow:true,mute:false,mode:1,bass:20,high:20,loud:0,lip:0},mode='demo',dev=null,ch=null,type=null,hold=0,wanted=false,poll=0,lines=[],rx=0,canRead=true,blind=false;
+const LV=0x91,level={};let lvAsk=null;
+let S={center:null,vol:-42,src:1,pow:true,mute:false,mode:1,bass:20,high:20,loud:0,lip:0},mode='demo',dev=null,ch=null,type=null,hold=0,wanted=false,poll=0,lines=[],rx=0,canRead=true,blind=false;
 
 /* ---------- Anzeige ---------- */
 const N=50,svg=document.querySelector('#dial svg');
@@ -286,8 +297,8 @@ let miss={};
 const next=new Map();let vBusy=false;
 async function push(cmd,v){
   if(mode!=='live')return;
-  next.set(cmd,v);if(vBusy)return;vBusy=true;
-  while(next.size){const [c,x]=next.entries().next().value;next.delete(c);await raw([c,1,x]);await pause(60)}
+  next.set(cmd,[].concat(v));if(vBusy)return;vBusy=true;
+  while(next.size){const [c,x]=next.entries().next().value;next.delete(c);await raw([c,x.length,...x]);await pause(60)}
   vBusy=false;
 }
 function setVol(v){
@@ -311,8 +322,10 @@ function take(v,mark){
   const d=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),h=hex(d);
   if(mark&&h!==lastIn)note(mark+h);lastIn=h;
   const seen=[];
+  if(!d.length)return seen;
   for(const [c,p] of frames(d)){
     if(p.length)seen.push(c);
+    if(c===LV&&p.length===2)level[p[0]]=p[1];
     if(!p.length)continue;
     if(c===GET.vol){if(S.vol===null||blind)say('Verbunden');blind=false;if(Date.now()>hold)S.vol=Math.min(p[0],100)-100}
     else if(!free(c))continue;
@@ -333,7 +346,7 @@ async function open(){
   c.addEventListener('characteristicvaluechanged',got);
   const P=c.properties||{};note('Merkmal: '+['read','write','writeWithoutResponse','notify','indicate'].filter(k=>P[k]).join(', '));
   try{await within(c.startNotifications(),4000);note('Rückmeldungen abonniert')}catch(e){note('Rückmeldungen nicht abonnierbar: '+e.message)}
-  ch=c;rx=0;canRead=true;blind=false;type=null;S={vol:null,src:null,pow:null,mute:null,mode:null,bass:null,high:null,loud:null,lip:null};miss={};mode='live';say('Verbunden, lese Status …');draw();
+  ch=c;rx=0;canRead=true;blind=false;type=null;S={center:null,vol:null,src:null,pow:null,mute:null,mode:null,bass:null,high:null,loud:null,lip:null};miss={};mode='live';say('Verbunden, lese Status …');draw();
   await raw([0x4D,1,1]);plan=null;await ask();if(ch===c&&!rx)await get(GET.type,plan||PLANS[0]);else if(ch===c)await raw([0x40,1,GET.type]);
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)ask(true)},4000);
   setTimeout(()=>{if(ch===c&&S.vol===null){blind=true;note('Betrieb ohne Rückmeldung');say('Verbunden, ohne Rückmeldung');draw()}},1500);
@@ -431,11 +444,13 @@ $('loud').onclick=()=>{S.loud=S.loud?0:1;touch(GET.loud);send(0x2B,S.loud);draw(
 $('flat').onclick=()=>{if(S.bass!==null)setTone('bass',20);if(S.high!==null)setTone('high',20)};
 $('tclose').onclick=()=>$('ts').close();$('ts').onclick=e=>{if(e.target===$('ts'))$('ts').close()};
 $('tone').onclick=async()=>{
-  $('ts').showModal();if(mode!=='live')return;
+  $('ts').showModal();if(!before)centerUI();if(mode!=='live')return;if(before)return;
   $('tinfo').textContent='Lese Werte vom Gerät …';
   const ids=[GET.bass,GET.high,GET.loud,GET.lip];ids.forEach(i=>miss[i]=0);
   for(let i=0;i<15&&busy;i++)await pause(300);
   await ask(ids);
+  if(cfg.center){const l=await readLevels(cfg.center.i);if(l[cfg.center.i]!==undefined)S.center=l[cfg.center.i]}
+  centerUI();
   $('tinfo').textContent=['bass','high','loud','lip'].some(k=>S[k]===null)?'Nicht alle Werte lesbar. Seite schließen und noch einmal öffnen.':'Änderungen wirken sofort am Gerät.';
 };
 let running=false;
@@ -449,6 +464,70 @@ async function scene(i,b){
     if(v!==null&&!quieter)setVol(v);
   }finally{running=false;b.classList.remove('f');lists();later()}
 }
+// ---- Pegel einzelner Kanäle: 91 lesen, 92 setzen, Inhalt [Kanal, Wert]
+const LEVEL_ASK=[[0x40,1,LV],[0x40,4,LV,LV,LV,LV],[LV,0],[0x86,1,LV]];
+async function readLevels(only){
+  for(let i=0;i<20&&busy;i++)await pause(300);
+  if(busy||mode!=='live')return {};
+  busy=true;for(const k in level)delete level[k];
+  try{
+    for(const q of lvAsk?[lvAsk]:LEVEL_ASK){
+      let last=0;
+      for(let n=0,idle=0;n<8&&idle<2;n++){
+        await raw(q);if(rx)await pause(900);else await sniff(0,0,16,undefined,false);
+        const c=Object.keys(level).length;
+        if(only!==undefined&&level[only]!==undefined)break;
+        if(!c)break;
+        idle=c===last?idle+1:0;last=c;
+      }
+      if(last||Object.keys(level).length){lvAsk=q;break}
+    }
+    if(!Object.keys(level).length&&!lvAsk){ // sonst jeden Kanal einzeln anfragen (nur lesen)
+      for(let k=0;k<12;k++){await raw([LV,1,k]);if(rx)await pause(150);else await sniff(0,0,4,undefined,false)}
+    }
+    note('Kanalpegel: '+(Object.entries(level).map(([k,v])=>k+'='+v).join(' ')||'nichts gelesen'));
+    return {...level};
+  }finally{busy=false}
+}
+const signed=x=>((x%256)+384)%256-128;
+const cdb=()=>S.center===null||!cfg.center?null:signed(S.center-cfg.center.zero)/cfg.center.per;
+const plus=v=>v.toLocaleString('de-DE',{signDisplay:'exceptZero'})+' dB';
+let before=null;
+function centerUI(t,go,cancel){
+  const c=cfg.center;$('cslide').hidden=!c;$('cset').hidden=!!c;$('cre').hidden=!c;
+  $('cl').hidden=!before;$('cno').hidden=!cancel;
+  $('ctext').textContent=t||'Einmalige Einrichtung: Die App muss erkennen, welcher Kanal dein Center ist. Du brauchst dafür kurz die Fernbedienung.';
+  $('cgo').textContent=go||'Center einrichten';
+  const d=cdb();$('v-cen').textContent=d===null?'–':plus(d);$('t-cen').disabled=d===null;if(d!==null)$('t-cen').value=d;
+}
+$('cv').append(...Array.from({length:41},(_,i)=>10-i/2).map(v=>el('option',{value:v,textContent:plus(v)})));$('cv').value=2;
+$('t-cen').oninput=e=>{
+  const c=cfg.center,v=Math.max(-10,Math.min(10,+e.target.value));S.center=(c.zero+v*c.per+256)%256;
+  push(0x92,[c.i,S.center]);$('v-cen').textContent=plus(v);
+};
+$('t-cen').onchange=async()=>{const c=cfg.center,want=S.center;await pause(500);const l=await readLevels(c.i);if(S.center===want&&l[c.i]!==undefined&&l[c.i]!==want){S.center=l[c.i];note('Center: Gerät meldet anderen Wert');centerUI()}};
+$('cno').onclick=()=>{before=null;centerUI()};
+$('cre').onclick=()=>{delete cfg.center;save();before=null;centerUI()};
+$('cgo').onclick=async()=>{
+  if(mode!=='live'){centerUI('Bitte zuerst mit dem nuXinema verbinden.');return}
+  const b=$('cgo');b.disabled=true;b.textContent='Lese Pegel, bitte warten …';
+  try{
+    if(!before){
+      const l=await readLevels();
+      if(!Object.keys(l).length){centerUI('Der nuXinema hat keine Kanalpegel gemeldet. Bitte das Protokoll aus den Einstellungen schicken.','Noch einmal versuchen');return}
+      before=l;
+      centerUI('Verändere jetzt am Fernseher im nuXinema-Menü unter „Output Adjustment“ nur den Center um ein paar dB. Wähle dann hier den Wert, der dort steht.','Weiter',true);return;
+    }
+    const now=await readLevels(),diff=Object.keys(now).filter(k=>before[k]!==undefined&&before[k]!==now[k]);
+    if(diff.length!==1){centerUI(diff.length?'Es haben sich mehrere Kanäle geändert. Bitte nur den Center verstellen.':'Noch keine Änderung erkannt. Verstelle den Center und tippe noch einmal auf „Weiter“.','Weiter',true);if(diff.length)before=now;return}
+    const k=+diff[0],db=+$('cv').value,others=Object.entries(now).filter(([j])=>+j!==k).map(([,v])=>v);
+    // Schrittweite: 1 oder 2 Stufen je dB, Nullpunkt muss zur Mitte des Bereichs passen
+    const fit=[1,2,10].filter(per=>now[k]-db*per===10*per||signed(now[k]-db*per)===0);
+    note('Center = Kanal '+k+', vorher '+before[k]+', jetzt '+now[k]+' bei '+db+' dB, andere '+others.join(','));
+    if(db===0||fit.length!==1){centerUI(db===0?'Bitte einen Wert ungleich 0 dB einstellen, sonst ist die Umrechnung nicht eindeutig.':'Kanal erkannt, aber die Umrechnung passt nicht zum gewählten Wert. Bitte Wert prüfen oder das Protokoll schicken.','Weiter',true);return}
+    cfg.center={i:k,per:fit[0],zero:now[k]-db*fit[0]};S.center=now[k];before=null;save();centerUI();
+  }finally{b.disabled=false}
+};
 function el(t,o){return Object.assign(document.createElement(t),o)}
 IN.forEach((n,i)=>{
   const r=el('div',{className:'r'}),l=el('label',{textContent:n,htmlFor:'n'+i}),t=el('input',{type:'text',id:'n'+i,value:cfg.names[i],placeholder:n,maxLength:18}),c=el('input',{type:'checkbox',id:'c'+i,checked:cfg.show[i]});
