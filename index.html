@@ -117,7 +117,7 @@ dialog button{background:var(--bg);padding:0 16px}
   <p>Gilt nur für diese App. Fernbedienung und Presets können lauter stellen.</p>
   <h3>Verbindung</h3>
   <div class="b"><button id="all">Gerät in Gesamtliste suchen</button><button id="cut">Trennen</button><button id="res">Lautstärke neu abgleichen</button></div>
-  <h3>Protokoll</h3><p>Version 6. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
+  <h3>Protokoll</h3><p>Version 7. Hilft, wenn etwas nicht reagiert: kopieren und in den Chat einfügen.</p>
   <pre id="log" tabindex="0">Noch nichts übertragen.</pre><button id="copy">Protokoll kopieren</button>
 </dialog>
 <script>
@@ -205,11 +205,20 @@ async function sniff(first,gap,n,want,quiet){
       if(v){log.push('+'+Math.round(performance.now()-t0)+' '+hex(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)));seen.push(...take(v,null))}
     }catch(e){canRead=false;note('Direktes Lesen nicht möglich: '+e.message)}
     if(want!==undefined&&seen.includes(want))break;
+    if(seen.some(x=>x)&&seen.at(-1)===0)break; // Leerwert nach echten Antworten: es kommt nichts mehr
   }
   pulling=false;if(!quiet&&log.length)note('⇠ '+log.join(' | '));
   return seen;
 }
 async function get(id,p,quiet){await raw(p[1](id),quiet);return sniff(p[2],p[3],p[4],id,quiet)}
+// Verpasst eine Abfrageart einen Wert, für genau diesen Wert die andere nehmen und merken
+const own={};
+async function sure(id,quiet){
+  let p=own[id]||plan,got=await get(id,p,quiet);
+  if(got.includes(id)||rx||!canRead)return got;
+  p=p===PLANS[2]?PLANS[0]:PLANS[2];own[id]=p;
+  return [...got,...await get(id,p,quiet)];
+}
 async function ask(quiet){
   if(mode!=='live'||busy||(blind&&!canRead))return;
   if(Date.now()<hold){setTimeout(()=>ask(quiet),1000);return}
@@ -229,7 +238,7 @@ async function ask(quiet){
     }
     for(const id of ALL){
       if(mode!=='live'||!canRead)return;
-      if(!seen.has(id))(await get(id,plan,quiet)).forEach(x=>seen.add(x));
+      if(!seen.has(id))(await sure(id,quiet)).forEach(x=>seen.add(x));
     }
   }finally{busy=false}
 }
